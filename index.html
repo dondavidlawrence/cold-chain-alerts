@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cold Chain Replay: is this an excursion, or do we just not know?</title>
+<meta name="description" content="Replay three fictional refrigerated shipments, change the example temperature limit and alert delay, and get a handoff note that says what's known, what's missing and who owns the next step.">
+<style>
+  :root {
+    --navy: #0e1b2d; --navy2: #23364f; --gold: #ffc400; --ink: #1d2733; --muted: #5b6878;
+    --line: #d5dce5; --bg: #f3f5f8; --card: #fff;
+    --in: #1e7a35; --in-bg: #e3f4e6; --out: #b42318; --out-bg: #fde4e1;
+    --unk: #5b6878; --unk-bg: #e9edf2; --warn: #7a5b00; --warn-bg: #fff3c4; --ack: #23364f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+         color: var(--ink); background: var(--bg); line-height: 1.45; }
+  header { background: var(--navy); color: #fff; padding: 28px 18px 24px; }
+  header .wrap, main, footer { max-width: 980px; margin: 0 auto; }
+  header .kicker { color: var(--gold); font-weight: 700; font-size: .85rem; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 10px; }
+  header p { margin: 0; color: #d6dee8; max-width: 700px; }
+  header .fict { margin-top: 10px; font-size: .85rem; color: #aebccc; }
+  main { padding: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px; color: var(--navy); }
+  .muted { color: var(--muted); }
+  .small { font-size: .85rem; }
+
+  /* shipment picker */
+  .picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pick { text-align: left; border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 12px; cursor: pointer; font: inherit; color: var(--ink); }
+  .pick strong { display: block; color: var(--navy); margin-bottom: 4px; }
+  .pick span { display: block; font-size: .85rem; color: var(--muted); }
+  .pick[aria-pressed="true"] { border: 2px solid var(--navy); background: #fffbea; padding: 11px; }
+  .lane-name { margin: 12px 0 0; font-size: .9rem; }
+
+  /* settings */
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 16px; }
+  label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 4px; }
+  .hint { display: block; font-weight: 400; color: var(--muted); font-size: .78rem; }
+  input, select { width: 100%; padding: 9px 10px; font-size: 1rem; border: 1px solid #b9c4d2; border-radius: 7px; background: #fffbea; color: var(--ink); font-family: inherit; }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+  .compare { margin: 12px 0 0; padding: 10px 12px; background: var(--bg); border-radius: 7px; font-size: .92rem; }
+  .error { color: var(--out); font-weight: 600; }
+
+  /* replay */
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  button { font: inherit; border-radius: 7px; padding: 8px 13px; cursor: pointer; border: 1px solid var(--navy2); background: #fff; color: var(--navy2); font-weight: 600; }
+  button.primary { background: var(--navy); color: #fff; border-color: var(--navy); min-width: 92px; }
+  .controls select { width: auto; padding: 7px 8px; font-size: .9rem; }
+  .controls label { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; font-size: .88rem; margin: 0; }
+  .controls input[type=checkbox] { width: auto; }
+  .now { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+  .now div { background: var(--bg); border-radius: 7px; padding: 8px 10px; }
+  .now .k { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .now .v { font-weight: 700; font-size: 1.05rem; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: .9rem; font-weight: 700; }
+  .s-in { background: var(--in-bg); color: var(--in); }
+  .s-out { background: var(--out-bg); color: var(--out); }
+  .s-unknown { background: var(--unk-bg); color: var(--unk); }
+  .chart { width: 100%; height: auto; display: block; cursor: crosshair; touch-action: none; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .8rem; color: var(--muted); margin-top: 6px; }
+  .legend i { display: inline-block; width: 14px; height: 10px; margin-right: 5px; vertical-align: -1px; border-radius: 2px; }
+  .alertbar { display: none; margin-top: 12px; border: 2px solid var(--out); background: var(--out-bg); border-radius: 8px; padding: 12px; }
+  .alertbar.show { display: block; }
+  .alertbar p { margin: 0 0 8px; font-weight: 600; color: var(--out); }
+  .alertbar .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .alertbar input { width: auto; flex: 1 1 200px; background: #fff; }
+  .trythis { margin: 12px 0 0; font-size: .9rem; color: var(--navy2); }
+
+  /* log and summary */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .log { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow: auto; }
+  .log li { display: grid; grid-template-columns: 52px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+  .log time { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .log .alert { color: var(--out); font-weight: 700; }
+  .log .ack { color: var(--ack); font-weight: 600; }
+  .log .gap, .log .resume { color: var(--unk); font-weight: 600; }
+  .log .note { font-style: italic; color: var(--muted); }
+  .verdict { border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  .verdict h3 { margin: 0 0 4px; font-size: 1.15rem; }
+  .verdict p { margin: 0; }
+  .v-in-range { background: var(--in-bg); } .v-in-range h3 { color: var(--in); }
+  .v-brief { background: var(--warn-bg); } .v-brief h3 { color: var(--warn); }
+  .v-excursion { background: var(--out-bg); } .v-excursion h3 { color: var(--out); }
+  .v-unknown { background: var(--unk-bg); } .v-unknown h3 { color: var(--navy2); }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+  .stats div { background: var(--bg); border-radius: 7px; padding: 8px 10px; }
+  .stats dt { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .stats dd { margin: 2px 0 0; font-weight: 700; }
+  textarea { width: 100%; min-height: 330px; font: .85rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 12px; border: 1px solid #b9c4d2; border-radius: 7px; color: var(--ink); background: #fbfcfd; resize: vertical; }
+  .copied { color: var(--in); font-weight: 600; margin-left: 8px; }
+  .wait { color: var(--muted); padding: 18px; background: var(--bg); border-radius: 8px; text-align: center; }
+  footer { padding: 4px 18px 30px; color: var(--muted); font-size: .82rem; }
+  footer a { color: var(--navy2); }
+
+  @media (max-width: 760px) {
+    .picker, .two { grid-template-columns: 1fr; }
+    .grid, .now { grid-template-columns: 1fr 1fr; }
+    h1 { font-size: 1.45rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <p class="kicker">Cold chain replay</p>
+    <h1>Is this an excursion, or do we just not know?</h1>
+    <p>Replay a refrigerated shipment the way a dispatcher sees it: temperature, door and readings on one timeline. Change the limit and the alert delay, play the same shipment again, and finish with a handoff that says what's known, what's missing and who owns the next step.</p>
+    <p class="fict">Every shipment, person and limit on this page is fictional. The 2.0 to 8.0 °C default is an example setting, not a rule for any product.</p>
+  </div>
+</header>
+
+<main>
+  <section class="card" aria-labelledby="h-pick">
+    <h2 id="h-pick">1. Pick a shipment</h2>
+    <div class="picker" id="picker"></div>
+    <p class="lane-name muted" id="laneName"></p>
+  </section>
+
+  <section class="card" aria-labelledby="h-set">
+    <h2 id="h-set">2. Set the rules</h2>
+    <div class="grid">
+      <div><label for="low">Low limit <span class="hint">°C, example</span></label><input id="low" type="number" step="0.5" value="2"></div>
+      <div><label for="high">High limit <span class="hint">°C, example</span></label><input id="high" type="number" step="0.5" value="8"></div>
+      <div><label for="delay">Alert delay <span class="hint">out of range this long before an alert</span></label>
+        <select id="delay">
+          <option value="0">Right away</option><option value="5">5 min</option><option value="10">10 min</option>
+          <option value="15">15 min</option><option value="30" selected>30 min</option><option value="45">45 min</option><option value="60">60 min</option>
+        </select></div>
+      <div><label for="nodata">No-data alert <span class="hint">no reading for this long</span></label>
+        <select id="nodata">
+          <option value="10">10 min</option><option value="15">15 min</option><option value="30" selected>30 min</option><option value="60">60 min</option>
+        </select></div>
+    </div>
+    <div class="controls" style="margin:12px 0 0"><button type="button" id="resetSettings">Back to example settings</button></div>
+    <p class="compare" id="compare" aria-live="polite"></p>
+  </section>
+
+  <section class="card" aria-labelledby="h-replay">
+    <h2 id="h-replay">3. Replay it</h2>
+    <div class="controls">
+      <button type="button" class="primary" id="play">Play</button>
+      <button type="button" id="restart">Restart</button>
+      <button type="button" id="skip">Skip to end</button>
+      <label>Speed <select id="speed"><option value="20">Normal</option><option value="45" selected>Fast</option><option value="100">Faster</option></select></label>
+      <label><input type="checkbox" id="pauseOnAlert" checked> Pause when an alert fires</label>
+    </div>
+    <div class="now" aria-live="polite">
+      <div><span class="k">Time</span><span class="v" id="nowTime">06:00</span></div>
+      <div><span class="k">Reading</span><span class="v" id="nowTemp">-</span></div>
+      <div><span class="k">Status</span><span class="v" id="nowStatus">-</span></div>
+      <div><span class="k">Door</span><span class="v" id="nowDoor">-</span></div>
+    </div>
+    <svg class="chart" id="chart" viewBox="0 0 900 350" role="img" aria-label="Timeline of temperature, door and readings for the selected shipment"></svg>
+    <div class="legend">
+      <span><i style="background:#e3f4e6;border:1px solid #9fd3aa"></i>Inside the limit</span>
+      <span><i style="background:#b42318"></i>Reading out of range</span>
+      <span><i style="background:repeating-linear-gradient(45deg,#c9d1db 0 3px,#eef1f5 3px 6px)"></i>No reading: unknown</span>
+      <span><i style="background:#23364f"></i>Door open</span>
+      <span><i style="background:#b42318;width:3px"></i>Alert</span>
+      <span><i style="background:#23364f;width:3px"></i>Acknowledged</span>
+      <span class="muted">Click or drag the timeline to jump.</span>
+    </div>
+    <div class="alertbar" id="alertbar" role="alert">
+      <p id="alertText"></p>
+      <div class="row">
+        <label for="ackName" class="small" style="margin:0">Acknowledge as</label>
+        <input id="ackName" type="text" value="You (demo visitor)" maxlength="60">
+        <button type="button" class="primary" id="ackBtn">Acknowledge</button>
+      </div>
+      <p class="small muted" id="ackHint" style="font-weight:400;color:var(--muted);margin:8px 0 0"></p>
+    </div>
+    <p class="trythis" id="tryThis"></p>
+  </section>
+
+  <div class="two">
+    <section class="card" aria-labelledby="h-log">
+      <h2 id="h-log">What the dispatcher saw</h2>
+      <ul class="log" id="log"></ul>
+    </section>
+    <section class="card" aria-labelledby="h-sum">
+      <h2 id="h-sum">The answer</h2>
+      <div id="summary"></div>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="h-hand">
+    <h2 id="h-hand">4. Handoff</h2>
+    <div id="handoffWrap"></div>
+  </section>
+</main>
+
+<footer>
+  <p>Simulated data only. Readings are trailer air temperature from a simple physics model, not product temperature, and not from any carrier, shipper or device. This page decides nothing about the product: what happens to it after an excursion is a person's call under their own procedures.</p>
+  <p>Built by Donald Lawrence. Code and tests: see the repository's README.</p>
+</footer>
+
+<script src="replay.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
