@@ -1,5 +1,7 @@
 # Cold Chain Replay
 
+**[Try the demo](https://donalddlawrence.com/cold-chain-replay.html)** — Replay fictional refrigerated shipment scenarios and build a shift handoff; not a product release decision.
+
 **Is this an excursion, or do we just not know?**
 
 A one-page replay of three fictional refrigerated shipments. Temperature, door events and readings sit on one timeline. Change the temperature limit and the alert delay, replay the same shipment, and see when the alert fired, how long the reading was out of range and who acknowledged it. Every replay ends with a handoff note you can copy: what happened, what's known, what's missing and who owns the next step.
@@ -122,7 +124,7 @@ node --test
 
 1. Make the repository public.
 2. Open **Settings > Pages**, set **Source** to *Deploy from a branch*, pick `main` and `/ (root)`, and save.
-3. The page appears at `https://<your-username>.github.io/cold-chain-alerts/` within a few minutes.
+3. The page appears at `https://dondavidlawrence.github.io/cold-chain-alerts/` within a few minutes.
 
 ## Files
 
