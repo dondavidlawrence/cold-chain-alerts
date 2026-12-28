@@ -113,3 +113,14 @@ test("handoff says what's known, what's missing and who owns the next step, and 
   const clean = C.handoff(ship("door-spike"), run("door-spike"));
   assert.match(clean, /Nothing: a reading arrived every 5 minutes/);
 });
+
+
+test("ownership is separate from acknowledgement and never resets the deadline",()=>{
+ const s=ship("silent"),r=run("silent"),a=r.alerts[0].t;
+ const waiting=C.ownership(s,r,30,"none",r.end);assert.equal(waiting.accepted,null);assert.equal(waiting.deadline,a+30);assert.match(C.ownershipText(waiting),/Handoff remains incomplete/);
+ const timely=C.ownership(s,r,30,"backup",r.end);assert.equal(timely.attempts[1].t,a+15);assert.equal(timely.accepted.t,a+20);assert.equal(timely.overdue,false);
+ const late=C.ownership(s,r,30,"late",r.end);assert.equal(late.deadline,a+30);assert.equal(late.accepted.t,a+35);assert.equal(late.overdue,true);
+});
+test("separate local logger evidence never fills the original unknown telemetry gap",()=>{
+ const s=ship("connectivity"),r=run("connectivity");assert.ok(r.gaps.length);assert.match(s.localEvidence.text,/does not establish/);assert.match(C.handoff(s,r),/unknown, not in range/);
+});

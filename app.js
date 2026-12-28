@@ -310,6 +310,20 @@
       (res.gaps.length ? '<p class="small muted" style="margin:10px 0 0">Worst case, the air was out of range for up to ' + esc(C.span(res.worstCaseOutMin)) + ". The data can't rule that out.</p>" : "");
   }
 
+  function currentOwnership(){return C.ownership(shipment(),state.res,$("decision-deadline").value,$("contact-response").value,state.cursor);}
+  function updateOwnership() {
+    var o=currentOwnership(), cb=$("contact-box"), ob=$("owner-box");
+    $("contact-summary").textContent=o.active?o.attempts.map(function(a){return a.by+" · "+C.clock(a.t);}).join("; "):"Waiting for first alert.";
+    $("owner-summary").textContent=o.active?(o.accepted?o.accepted.by+" · "+C.clock(o.accepted.t):"Unassigned — OPEN"):"Waiting for first alert.";
+    ob.dataset.status=o.active?(o.accepted?"accepted":"open"):"waiting";
+    $("ownership-deadline").textContent=o.active?"First alert: "+C.clock(o.alertT)+" · Original decision deadline: "+C.clock(o.deadline)+(o.overdue?" (MISSED)":""):"Clock starts at the first alert in this exercise.";
+    var message=o.active?(o.accepted?(o.overdue?"Ownership accepted after the deadline; lateness remains on record.":"Ownership accepted; decision is still pending."):(o.overdue?"Deadline missed. Backup contacted; escalation remains open.":"Contact attempted; still waiting for a named owner.")):"No open alert yet.";
+    if($("ownership-status").textContent!==message)$("ownership-status").textContent=message;
+    $("ownership-events").textContent=o.active?"Backup: "+o.backup+" · "+(o.attempts.length>1?"called at "+C.clock(o.attempts[1].t):"not yet needed"):"";
+    var e=shipment().localEvidence, ev=$("logger-evidence");
+    ev.hidden=!e || state.cursor<e.t;
+    ev.textContent=ev.hidden?"": "Recovered evidence: "+e.text;
+  }
   function updateHandoff() {
     var wrap = $("handoffWrap"), res = state.res;
     if (!res.ok || !atEnd()) {
@@ -319,7 +333,8 @@
     wrap.innerHTML = '<p class="small muted" style="margin:0 0 8px">Ready to paste into an email, ticket or shift log. You can edit it here first. It leaves the product decision to a person.</p>' +
       '<textarea id="handoff" aria-label="Handoff note" spellcheck="false"></textarea>' +
       '<div class="controls" style="margin:10px 0 0"><button type="button" class="primary" id="copy">Copy handoff</button><span id="copied" class="copied" aria-live="polite"></span></div>';
-    $("handoff").value = C.handoff(shipment(), res);
+    $("handoff").value = C.handoff(shipment(), res)+"\n\nOwnership escalation (first alert):\n"+C.ownershipText(currentOwnership())+
+      (shipment().localEvidence?"\n\nRecovered evidence: "+shipment().localEvidence.text:"");
     $("copy").addEventListener("click", copyHandoff);
   }
 
@@ -337,7 +352,8 @@
     updateNow();
     updateLog();
     updateAlertBar();
-    var endState = atEnd() + "|" + JSON.stringify(state.res.ok ? [state.res.settings, state.acks] : state.res.error) + state.id;
+    updateOwnership();
+    var endState = atEnd() + "|" + JSON.stringify(state.res.ok ? [state.res.settings, state.acks, $("decision-deadline").value, $("contact-response").value] : state.res.error) + state.id;
     if (endState !== lastEndState) { updateSummary(); updateHandoff(); lastEndState = endState; }
     $("play").textContent = state.playing ? "Pause" : (atEnd() ? "Replay" : (state.cursor > 0 ? "Resume" : "Play"));
   }
@@ -393,6 +409,7 @@
 
   function init() {
     buildPicker();
+    ["decision-deadline","contact-response"].forEach(function(id){$(id).addEventListener("change",render);});
     ["low", "high", "delay", "nodata"].forEach(function (id) {
       $(id).addEventListener("input", onSettingsChange);
       $(id).addEventListener("change", onSettingsChange);
@@ -400,6 +417,7 @@
     $("resetSettings").addEventListener("click", function () {
       $("low").value = C.DEFAULTS.low; $("high").value = C.DEFAULTS.high;
       $("delay").value = String(C.DEFAULTS.delayMin); $("nodata").value = String(C.DEFAULTS.noDataMin);
+      $("decision-deadline").value="30"; $("contact-response").value="backup";
       onSettingsChange();
     });
     $("play").addEventListener("click", function () { if (state.playing) { stop(); render(); } else play(); });
@@ -422,3 +440,4 @@
 
   init();
 })();
+

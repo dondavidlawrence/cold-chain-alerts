@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cold Chain Replay: is this an excursion, or do we just not know?</title>
-<meta name="description" content="Replay three fictional refrigerated shipments, change the example temperature limit and alert delay, and get a handoff note that says what's known, what's missing and who owns the next step.">
+<meta name="description" content="Replay four fictional refrigerated shipments, change the example temperature limit and alert delay, and get a handoff note that says what's known, what's missing and who owns the next step.">
 <style>
   :root {
     --navy: #0e1b2d; --navy2: #23364f; --gold: #ffc400; --ink: #1d2733; --muted: #5b6878;
@@ -69,6 +69,15 @@
   .alertbar input { width: auto; flex: 1 1 200px; background: #fff; }
   .trythis { margin: 12px 0 0; font-size: .9rem; color: var(--navy2); }
 
+  /* ownership: two distinct operational statuses */
+  .ownership-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0; }
+  .ownership-box { padding:12px; border:1px solid var(--line); background:var(--bg); border-radius:8px; min-width:0; overflow-wrap:anywhere; }
+  .ownership-box strong { display:block; margin-bottom:5px; }
+  .ownership-box[data-status="open"] { border:2px solid var(--out); background:var(--out-bg); color:var(--out); }
+  .ownership-box[data-status="accepted"] { border-color:var(--in); background:var(--in-bg); color:var(--in); }
+  #ownership-status { font-weight:650; margin:8px 0; }
+  .ownership-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  @media(max-width:480px){.ownership-grid,.ownership-controls{grid-template-columns:1fr}}
   /* log and summary */
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .log { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow: auto; }
@@ -175,6 +184,23 @@
     <p class="trythis" id="tryThis"></p>
   </section>
 
+  <section class="card" aria-labelledby="h-ownership">
+    <h2 id="h-ownership">4. Who was called? Who owns it?</h2>
+    <p>Follow the first alert on this fictional shipment through an escalation. Acknowledging a sensor alert is not accepting responsibility. The deadline stays with the load even if the backup is called.</p>
+    <div class="ownership-controls">
+      <div><label for="decision-deadline">Shipment decision deadline <span class="hint">Example time after the first alert, not a product rule</span></label><select id="decision-deadline"><option value="10">10 min</option><option value="15">15 min</option><option value="30" selected>30 min</option><option value="60">60 min</option></select></div>
+      <div><label for="contact-response">Fictional response <span class="hint">Choose what actually happens when dispatch calls</span></label><select id="contact-response"><option value="primary">Primary accepts</option><option value="backup" selected>Primary unavailable; backup accepts</option><option value="late">Backup accepts after deadline</option><option value="none">Neither accepts</option></select></div>
+    </div>
+    <div class="ownership-grid">
+      <div class="ownership-box" id="contact-box"><strong>Contact attempted</strong><span id="contact-summary">Waiting for the first alert.</span></div>
+      <div class="ownership-box" id="owner-box"><strong>Responsibility accepted</strong><span id="owner-summary">Waiting for the first alert.</span></div>
+    </div>
+    <p id="ownership-deadline" class="small muted"></p>
+    <p id="ownership-status" role="status">No open alert yet.</p>
+    <p class="small muted" id="ownership-events"></p>
+    <p class="small muted">An unresolved issue cannot be marked as a completed handoff; escalate under actual site policy. Acceptance means somebody owns the next decision, not that product is approved or the issue resolved.</p>
+    <p id="logger-evidence" class="compare" hidden></p>
+  </section>
   <div class="two">
     <section class="card" aria-labelledby="h-log">
       <h2 id="h-log">What the dispatcher saw</h2>
@@ -187,7 +213,7 @@
   </div>
 
   <section class="card" aria-labelledby="h-hand">
-    <h2 id="h-hand">4. Handoff</h2>
+    <h2 id="h-hand">5. Handoff</h2>
     <div id="handoffWrap"></div>
   </section>
 </main>

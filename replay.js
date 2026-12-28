@@ -148,6 +148,40 @@
     }
   ];
 
+  // Fourth, related shipment: a separate local logger and gateway record are
+  // subsequently recovered. The original telemetry gap remains visibly unknown.
+  SHIPMENTS.push({
+    id:"connectivity", name:"Connectivity gap with recovered evidence",
+    shipment:"DEMO-104", lane:"Fictional lane: Warehouse North to Clinic 7",
+    summary:"The remote feed goes quiet. A later local logger sample and gateway log help distinguish a connectivity interruption; missing remote readings remain unknown.",
+    tryThis:"Skip to end, then switch the response to Neither accepts. The recovered sample does not clear the handoff or replace missing remote readings.",
+    responder:{by:"J. Lindqvist, dispatcher (fictional)",afterMin:12},
+    notes:[{t:420,text:"Local logger sample and gateway outage log received (fictional evidence; not continuous coverage)"}],
+    localEvidence:{t:420,text:"A separate local logger recorded 4.1 °C at 11:15, and the gateway recorded a connection outage during the remote gap. This supports a connectivity issue; one sample does not establish the whole interval, product temperature, or device health."},
+    data:build({seed:104,hours:10,setpoint:4.0,tauDoorMin:35,tauPullMin:25,tauWallMin:180,ambient:function(){return 18;},doorOpen:never,unitOn:function(){return true;},silent:between(260,400)})
+  });
+
+  // Independent, deterministic example of dispatch contact and acceptance.
+  // Neither an alert acknowledgment nor temperature recovery closes this issue.
+  function ownership(shipment,res,deadlineMin,response,now){
+    if(!res.ok || !res.alerts.length || res.alerts[0].t>now) return {active:false};
+    var alert=res.alerts[0], deadline=alert.t+Math.max(1,Number(deadlineMin)||30);
+    var primary="M. Okafor (fictional primary)", backup="J. Lindqvist (fictional backup)";
+    var attempts=[{by:primary,t:alert.t}], backupAt=alert.t+Math.max(1,Math.floor((deadline-alert.t)/2));
+    if(response!=="primary" && now>=backupAt) attempts.push({by:backup,t:backupAt});
+    var acceptance=response==="primary"?{by:primary,t:alert.t+Math.min(5,deadline-alert.t)}:
+      response==="backup"?{by:backup,t:backupAt+5}:response==="late"?{by:backup,t:deadline+5}:null;
+    if(acceptance && acceptance.t>now) acceptance=null;
+    return {active:true,alertT:alert.t,deadline:deadline,attempts:attempts,accepted:acceptance,
+      overdue:acceptance?acceptance.t>deadline:now>=deadline,backup:backup};
+  }
+  function ownershipText(o){
+    if(!o.active)return "No ownership escalation in this replay yet.";
+    return "Contact attempted: "+o.attempts.map(function(a){return a.by+" at "+clock(a.t);}).join("; ")+
+      ". Responsibility accepted: "+(o.accepted?o.accepted.by+" at "+clock(o.accepted.t):"Nobody; OPEN – escalate and obtain named ownership")+
+      ". Original decision deadline: "+clock(o.deadline)+(o.overdue?" (MISSED)":"")+
+      ". "+(o.accepted?"Owner must make or arrange the next decision; product disposition remains with QA.":"Handoff remains incomplete; do not treat attempted contact as ownership.");
+  }
   function getShipment(id) {
     for (var i = 0; i < SHIPMENTS.length; i++) if (SHIPMENTS[i].id === id) return SHIPMENTS[i];
     return null;
@@ -432,8 +466,9 @@
   var api = {
     STEP_MIN: STEP_MIN, DEFAULTS: DEFAULTS, SHIPMENTS: SHIPMENTS,
     getShipment: getShipment, evaluate: evaluate, statusOf: statusOf, compareToDefaults: compareToDefaults,
-    handoff: handoff, clock: clock, span: span, later: later, toF: toF, cleanSettings: cleanSettings
+    handoff: handoff, ownership: ownership, ownershipText: ownershipText, clock: clock, span: span, later: later, toF: toF, cleanSettings: cleanSettings
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ColdChain = api;
 })(this);
+

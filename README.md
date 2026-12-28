@@ -4,7 +4,7 @@
 
 **Is this an excursion, or do we just not know?**
 
-A one-page replay of three fictional refrigerated shipments. Temperature, door events and readings sit on one timeline. Change the temperature limit and the alert delay, replay the same shipment, and see when the alert fired, how long the reading was out of range and who acknowledged it. Every replay ends with a handoff note you can copy: what happened, what's known, what's missing and who owns the next step.
+A one-page replay of four fictional refrigerated shipments. Temperature, door events and readings sit on one timeline. Change the temperature limit and the alert delay, replay the same shipment, and see when the alert fired, how long the reading was out of range and who acknowledged it. Every replay ends with a handoff note you can copy: what happened, what's known, what's missing and who owns the next step.
 
 ![The silent-sensor shipment: the logger goes quiet for 2 hours 20 minutes and comes back above the limit](docs/silent-sensor.png)
 
@@ -18,7 +18,7 @@ Most temperature alerts answer one question: is the reading above the limit? The
 - The logger stops reporting for two hours. A dashboard that shows the last good reading makes the load look fine. It isn't fine. It's unknown.
 - An alert fires at 11:10. Did anyone see it, and when?
 
-This page is built around those three. The rule it never breaks: **a missing reading means unknown, not in range.**
+This page is built around those questions. The rule it never breaks: **a missing reading means unknown, not in range.**
 
 ## What you can do on the page
 
@@ -26,9 +26,11 @@ This page is built around those three. The rule it never breaks: **a missing rea
    - **Brief door-opening spike:** a 20-minute delivery stop on a warm day.
    - **Sustained excursion:** the reefer unit stops cooling mid-morning and the air warms for hours until the driver restarts it.
    - **Sensor stops reporting:** the logger goes silent for 2 hours 20 minutes and comes back above the limit.
+   - **Connectivity gap with recovered evidence:** a separate fictional local logger sample and gateway outage log arrive after the remote gap; missing telemetry remains unknown.
 2. **Set the rules.** Low and high limit, the alert delay (how long the reading must stay out of range before an alert) and the no-data alert (how long with no reading before an alert). A line under the settings compares what happens with your rules and with the example settings, on the same shipment.
 3. **Replay it.** Play, pause, skip to the end, or click and drag the timeline. When an alert fires the replay pauses, and you can acknowledge it under your own name. If you don't, the shipment's fictional dispatcher does a few minutes later, and the log shows who and when.
-4. **Copy the handoff.** At the end of the shipment the page writes a plain-text note for an email, ticket or shift log. It leaves the product decision to a person.
+4. **Escalation ownership.** Choose a shipment-specific decision deadline and a fictional response pattern. The first alert starts one clock. Record primary and backup contact attempts separately from named acceptance. An unassigned issue remains open; a late response does not erase the missed deadline. No product release decision is made.
+5. **Copy the handoff.** At the end of the shipment the page writes a plain-text note for an email, ticket or shift log. It leaves the product decision to a person.
 
 ## What each shipment shows
 
@@ -118,7 +120,7 @@ Run the tests (Node 18 or later):
 node --test
 ```
 
-13 tests check the rules: alerts fire exactly the delay after the reading leaves range, a 15-minute delay turns the door spike into an alert, missing readings are counted as unknown and never as in range, a gap breaks an out-of-range run, a visitor's acknowledgment replaces the fictional dispatcher's, bad limits are refused, and the handoff always says what's missing and leaves the product decision to QA.
+15 tests check the rules and escalation ownership: alerts fire exactly the delay after the reading leaves range, a 15-minute delay turns the door spike into an alert, missing readings are counted as unknown and never as in range, a gap breaks an out-of-range run, a visitor's acknowledgment replaces the fictional dispatcher's, bad limits are refused, and the handoff always says what's missing and leaves the product decision to QA.
 
 ## Put it online with GitHub Pages
 
@@ -130,8 +132,8 @@ node --test
 
 ```
 index.html            the page and its styles
-replay.js             the three shipments, the alert rules and the handoff; no dependencies, runs in the browser and in Node
+replay.js             the four shipments, the alert rules, escalation ownership and the handoff; no dependencies, runs in the browser and in Node
 app.js                the replay: controls, timeline drawing, acknowledgments, copy button
-tests/replay.test.js  13 checks on the rules and the handoff
+tests/replay.test.js  15 checks on the rules, ownership and the handoff
 docs/                 the timeline images in this README, drawn by the page itself
 ```
